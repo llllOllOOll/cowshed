@@ -33,6 +33,14 @@ pub fn build(b: *std.Build) void {
     run.addPassthruArgs();
     b.step("run", "Run cowshed").dependOn(&run.step);
 
+    // A proof of concept, apart from the binary: `zig build poc`, then `zig-out/bin/cowshed-poc`.
+    const poc = b.addExecutable(.{ .name = "cowshed-poc", .root_module = b.createModule(.{
+        .root_source_file = b.path("poc/main.zig"),
+        .target = target,
+        .optimize = optimize,
+    }) });
+    b.step("poc", "Build the command-line interface proof of concept").dependOn(&b.addInstallArtifact(poc, .{}).step);
+
     const tests = b.addTest(.{ .root_module = module });
     b.step("test", "Run the unit tests").dependOn(&b.addRunArtifact(tests).step);
 }
