@@ -16,7 +16,8 @@ coding agents: [usage](docs/usage.md), [commands](docs/commands.md),
 ## How it works
 
 - **Traffic:** Traefik is the proxy. Cowshed uses the one already on the server,
-  or installs one on a new server during `cowshed setup`.
+  from Docker Compose or a Docker Swarm stack, or installs one on a new server during
+  `cowshed setup`.
 - **Versions:** one container per version, so a rollback takes seconds and needs
   no build.
 - **Switching:** the new version starts beside the old one and must pass a health
@@ -49,7 +50,12 @@ cowshed setup && cowshed deploy
 
 If the server has a Traefik with no routes folder, `setup` stops and says so.
 `cowshed proxy adopt` shows what would change; with `--yes` it does it, cutting every
-app behind that Traefik for some seconds, so that is the server owner's call.
+app behind that Traefik for some seconds, so that is the server owner's call. A Traefik
+that is a Swarm service, set up by its flags, is adopted too, on a Swarm of one node:
+one `docker service update` gives it the routes folder and an attachable network
+Cowshed's containers can join, and `docker service rollback` undoes it if an app got
+worse ([usage](docs/usage.md#a-traefik-in-swarm)). So far that has run on a throwaway
+Swarm only.
 
 ## Build
 
