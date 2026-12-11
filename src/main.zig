@@ -28,6 +28,7 @@ test {
     _ = @import("cli/accessory.zig");
     _ = @import("cli/update.zig");
     _ = @import("deploy/adopt.zig");
+    _ = @import("deploy/adopt_swarm.zig");
     _ = @import("deploy/accessory.zig");
     _ = @import("proxy/adopt.zig");
     _ = @import("deploy/setup.zig");

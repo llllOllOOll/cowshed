@@ -9,18 +9,19 @@ const docker = @import("../docker/commands.zig");
 const detect = @import("../proxy/detect.zig");
 const edit = @import("../proxy/adopt.zig");
 const lock = @import("lock.zig");
+const swarm = @import("adopt_swarm.zig");
 const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 
 pub const Error = Remote.Error || Writer.Error || Allocator.Error;
 
 pub const ROUTES_MOUNT = "/cowshed-routes";
-const LOCK = "traefik-adopt";
-const TEST_NAME = "cowshed-adopt-test";
-const API_VERSION = "http://127.0.0.1:8080/api/version";
+pub const LOCK = "traefik-adopt";
+pub const TEST_NAME = "cowshed-adopt-test";
+pub const API_VERSION = "http://127.0.0.1:8080/api/version";
 const API_ROUTERS = "http://127.0.0.1:8080/api/http/routers?per_page=1000";
-const TEST_LIMIT_S = 10;
-const CONFIRM_LIMIT_S = 30;
+pub const TEST_LIMIT_S = 10;
+pub const CONFIRM_LIMIT_S = 30;
 const NO_CURL = 3;
 
 /// Line by line: Compose's project, folder, files and service, the image, its working
@@ -62,7 +63,7 @@ const HOST_CODES =
     \\  curl -s -o /dev/null --max-time 5 -w '%{http_code} ' --resolve "$1:80:127.0.0.1" --resolve "$1:443:127.0.0.1" "$s://$1/" || true
     \\done
 ;
-const APPEND_AUDIT =
+pub const APPEND_AUDIT =
     \\mkdir -p "$HOME/.cowshed" && printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$HOME/.cowshed/audit-traefik.log"
 ;
 
@@ -84,30 +85,30 @@ const Facts = struct {
     new_compose: []const u8,
 };
 
-const Run = struct {
+pub const Run = struct {
     arena: Allocator,
     remote: Remote,
     out: *Writer,
     config: Config,
 
-    fn ask(self: Run, argv: []const []const u8) Remote.Error!Remote.Result {
+    pub fn ask(self: Run, argv: []const []const u8) Remote.Error!Remote.Result {
         return self.remote.run(self.arena, .{ .argv = argv });
     }
 
-    fn shell(self: Run, script: []const u8, args: []const []const u8) Remote.Error!Remote.Result {
+    pub fn shell(self: Run, script: []const u8, args: []const []const u8) Remote.Error!Remote.Result {
         var argv: std.ArrayList([]const u8) = .empty;
         try argv.appendSlice(self.arena, &.{ "sh", "-c", script, "sh" });
         try argv.appendSlice(self.arena, args);
         return self.ask(argv.items);
     }
 
-    fn stop(self: Run, comptime format: []const u8, args: anytype) Writer.Error!bool {
+    pub fn stop(self: Run, comptime format: []const u8, args: anytype) Writer.Error!bool {
         try self.out.print("stopped: " ++ format ++ "\n", args);
         return false;
     }
 };
 
-fn lastLine(text: []const u8) []const u8 {
+pub fn lastLine(text: []const u8) []const u8 {
     const trimmed = std.mem.trimEnd(u8, text, "\r\n ");
     const start = if (std.mem.lastIndexOfScalar(u8, trimmed, '\n')) |i| i + 1 else 0;
     return trimmed[start..];
@@ -128,6 +129,9 @@ pub fn run(arena: Allocator, remote: Remote, out: *Writer, config: Config, who: 
         .many => |names| return self.stop("more than one Traefik holds port 80 or 443 here (`{s}`, `{s}`): leave one", .{ names[0], names[1] }),
         .one => |c| .{ .id = c.id, .image = c.image, .name = c.name, .network = "", .routes_dir = "", .http_entrypoint = null, .https_entrypoint = null, .resolver = null, .api = false },
     };
+
+    const swarm_service = try swarm.serviceOf(self, found.id);
+    if (swarm_service.len > 0) return swarm.run(self, found, swarm_service, who, confirmed);
 
     const facts = try gather(self, found) orelse return false;
     if (facts.new_settings.len == 0) return true;
@@ -379,7 +383,7 @@ fn readLabels(self: Run) Error!edit.Labelled {
 }
 
 /// One `http https` pair for each host; null without `curl`.
-fn hostCodes(self: Run, hosts: []const []const u8) Error!?[]const []const u8 {
+pub fn hostCodes(self: Run, hosts: []const []const u8) Error!?[]const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
     for (hosts) |host| {
         const codes = try self.shell(HOST_CODES, &.{host});
@@ -392,7 +396,7 @@ fn hostCodes(self: Run, hosts: []const []const u8) Error!?[]const []const u8 {
 const RouterState = struct { name: []const u8 = "", status: []const u8 = "" };
 
 /// What is wrong after the switch, or null once all is as it was.
-fn confirm(self: Run, labelled: edit.Labelled, before: ?[]const []const u8) Error!?[]const u8 {
+pub fn confirm(self: Run, labelled: edit.Labelled, before: ?[]const []const u8) Error!?[]const u8 {
     var problem: []const u8 = "Traefik's API did not answer";
     var waited: u32 = 0;
     while (waited < CONFIRM_LIMIT_S) : (waited += 1) {

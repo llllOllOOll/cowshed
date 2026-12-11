@@ -20,6 +20,7 @@ tests/proxy_e2e.sh   # adopting a Traefik another app's Compose owns, under traf
 tests/accessory_e2e.sh # accessories: secrets, files, directories, their life
 tests/tcp_e2e.sh     # raw TCP through our Traefik: switched, drained, refused
 tests/network_e2e.sh # an app in another container's network: shared port, refused, mended
+tests/swarm_e2e.sh   # adopting a Swarm stack's Traefik set up by flags, under traffic, then a deploy
 ```
 
 **Releasing:** set `.version` in `build.zig.zon`, commit, then tag `vX.Y.Z` on that

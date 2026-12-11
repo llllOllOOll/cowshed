@@ -136,6 +136,12 @@ neither used nor touched. Two that hold them: stop.
   are read, the file stays in memory and its contents are never shown: it may hold
   secrets. Never its environment, for the same reason. Configured by the environment
   or a TOML file: stop and say so.
+- **A Swarm service's Traefik:** the same, and it must be on the attachable overlay
+  network `cowshed`, which becomes the network Cowshed's containers join: the stack's
+  own overlays take no plain container. Without it, stop and point to `proxy adopt`,
+  which makes the network and adds it, with the routes folder, in one `docker service
+  update`, undone by `docker service rollback`. One node only: the routes folder is
+  a folder of that server.
 - **A Traefik without one:** stop and explain. Adding it means recreating its
   container, which touches every other app on that host. `cowshed proxy adopt --yes`
   does that, with the owner's explicit yes, never `setup` or `deploy`: edits by line

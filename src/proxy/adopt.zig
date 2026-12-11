@@ -223,6 +223,11 @@ pub const Labelled = struct {
 /// From the `key=value` lines of the labels of containers Traefik serves. Only
 /// routers' rules are looked at: other labels may hold secrets.
 pub fn parseLabels(arena: Allocator, labels: []const u8) Allocator.Error!Labelled {
+    return parseLabelsOf(arena, labels, "docker");
+}
+
+/// The same, for routers of another provider: `swarm` in Traefik 3's Swarm mode.
+pub fn parseLabelsOf(arena: Allocator, labels: []const u8, provider: []const u8) Allocator.Error!Labelled {
     const prefix = "traefik.http.routers.";
     const suffix = ".rule=";
     var routers: std.ArrayList([]const u8) = .empty;
@@ -231,7 +236,7 @@ pub fn parseLabels(arena: Allocator, labels: []const u8) Allocator.Error!Labelle
     while (lines.next()) |line| {
         if (!std.mem.startsWith(u8, line, prefix)) continue;
         const at = std.mem.indexOf(u8, line, suffix) orelse continue;
-        try routers.append(arena, try std.fmt.allocPrint(arena, "{s}@docker", .{line[prefix.len..at]}));
+        try routers.append(arena, try std.fmt.allocPrint(arena, "{s}@{s}", .{ line[prefix.len..at], provider }));
         var rule = line[at + suffix.len ..];
         while (std.mem.indexOf(u8, rule, "Host(`")) |start| {
             rule = rule[start + 6 ..];

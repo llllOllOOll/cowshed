@@ -39,6 +39,8 @@ pub const Traefik = struct {
     http_redirects: bool = false,
     /// The entrypoints of the config's `proxy.tcp`, in its order.
     tcp: []const route.Tcp = &.{},
+    /// The Swarm service it is a task of; empty when it is a plain container.
+    swarm_service: []const u8 = "",
 };
 
 pub const Outcome = union(enum) {
@@ -140,6 +142,7 @@ fn read(arena: Allocator, remote: Remote, proxy: Config.Proxy, start: Traefik) R
     try args.appendSlice(arena, parseStrings(arena, fields.next() orelse "null"));
     try args.appendSlice(arena, parseStrings(arena, fields.next() orelse "null"));
     const networks = std.mem.trim(u8, fields.next() orelse "", " \r");
+    const swarm_service = std.mem.trim(u8, fields.next() orelse "", " \r");
     const flags = switch (try settingsOr(arena, remote, start, traefik.parseFlags(args.items))) {
         .flags => |read_flags| read_flags.flags,
         .stopped => |message| return .{ .stopped = message },
@@ -183,7 +186,10 @@ fn read(arena: Allocator, remote: Remote, proxy: Config.Proxy, start: Traefik) R
         };
         try tcp.append(arena, .{ .entrypoint = entrypoint, .port = port });
     }
-    const network = flags.docker_network orelse firstWord(networks);
+    const network = if (swarm_service.len > 0)
+        swarmNetwork(networks) orelse return stopped(arena, "Traefik `{s}` is the Swarm service `{s}`, whose networks take no plain container, so it could not reach the app: `cowshed proxy adopt` puts it on the attachable network `{s}`", .{ name, swarm_service, traefik.OWN_NETWORK })
+    else
+        flags.docker_network orelse firstWord(networks);
     if (network.len == 0) return stopped(arena, "Traefik `{s}` is on no network", .{name});
 
     var found = start;
@@ -195,7 +201,18 @@ fn read(arena: Allocator, remote: Remote, proxy: Config.Proxy, start: Traefik) R
     found.api = flags.api;
     found.http_redirects = flags.http_redirects;
     found.tcp = tcp.items;
+    found.swarm_service = swarm_service;
     return .{ .traefik = found };
+}
+
+/// A Swarm Traefik reaches Cowshed's containers only through the network adopt
+/// gives it: its own overlays take no container that is not a Swarm task.
+fn swarmNetwork(networks: []const u8) ?[]const u8 {
+    var names = std.mem.tokenizeScalar(u8, networks, ' ');
+    while (names.next()) |network| {
+        if (std.mem.eql(u8, network, traefik.OWN_NETWORK)) return network;
+    }
+    return null;
 }
 
 pub const Settings = union(enum) {

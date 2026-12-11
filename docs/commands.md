@@ -39,7 +39,11 @@ server owner's decision, per server, at a time that suits them. If a router from
 container's labels is not enabled afterwards, or such a host answers `/` worse, it puts
 everything back. The plan names those routers and hosts. Nothing else is checked, and `RESTORE FAILED` is explained in
 [usage](usage.md#adopting-a-traefik). It handles a Traefik from one Compose file with
-a YAML settings file; anything else it refuses, saying what to add by hand.
+a YAML settings file, and a Traefik that is a Swarm service set up by its flags, on a
+Swarm of one node: there it backs up the service's spec, adds the flags, the mount and
+the attachable overlay network `cowshed` in one `docker service update`, and rolls the
+service back if an app got worse ([usage](usage.md#a-traefik-in-swarm)). Anything else
+it refuses, saying what to add by hand.
 
 ## Deploying
 

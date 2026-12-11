@@ -8,9 +8,10 @@ pub const version: []const []const u8 = &.{ "docker", "version", "--format", "{{
 /// Each running container: id, image, name, published ports, networks.
 pub const list_running: []const []const u8 = &.{ "docker", "ps", "--format", "{{.ID}}\t{{.Image}}\t{{.Names}}\t{{.Ports}}\t{{.Networks}}" };
 
-/// Line by line: its entrypoint and command as JSON, then its networks. Nothing
-/// else is asked for: a container's environment may hold secrets.
-const INSPECT_FORMAT = "{{json .Config.Entrypoint}}\n{{json .Config.Cmd}}\n{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}";
+/// Line by line: its entrypoint and command as JSON, its networks, then the Swarm
+/// service it is a task of, if any. Nothing else is asked for: a container's
+/// environment may hold secrets.
+const INSPECT_FORMAT = "{{json .Config.Entrypoint}}\n{{json .Config.Cmd}}\n{{range $name, $_ := .NetworkSettings.Networks}}{{$name}} {{end}}\n{{index .Config.Labels \"com.docker.swarm.service.name\"}}";
 
 pub fn inspectConfig(arena: Allocator, container: []const u8) Allocator.Error![]const []const u8 {
     return arena.dupe([]const u8, &.{ "docker", "inspect", "--format", INSPECT_FORMAT, container });

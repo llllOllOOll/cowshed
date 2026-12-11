@@ -301,6 +301,29 @@ entryPoints:
 recreated, by anyone. Adopting keeps the image in use, with no pull. Pinning a version where it is
 defined is the owner's decision, and takes effect at a restart.
 
+### A Traefik in Swarm
+
+A Traefik that is a task of a Swarm service, set up by its flags (`command:` in its stack
+file), is adopted on a Swarm of one node. The stack's networks take no container that is
+not a Swarm task, and Cowshed's are plain containers, so Traefik also joins an attachable
+overlay network, `cowshed`, made if missing; Cowshed's apps and accessories with a route
+join it. Its labelled routers are read from the services' labels, not the containers'.
+
+All goes in one `docker service update`: `--providers.file.directory=/cowshed-routes`, the
+API inside its container as above, a mount of `~/.cowshed/traefik-routes` on the server,
+and the network. Swarm keeps the previous spec, so the way back is `docker service
+rollback <service>`, which adopt runs itself if an app got worse. The backup holds the
+service's spec as it was, `service.json`, which may show its environment: it is private.
+
+**The stack file does not know of this.** Whoever deploys that stack from its file again
+(`docker stack deploy`, a panel) takes the flags, the mount and the network away, and the
+apps Cowshed publishes there lose their routes. The plan prints what the file needs, to add
+to it once; until then, `cowshed setup --dry-run` says when it was taken away, and `cowshed
+proxy adopt --yes` does it again.
+
+Traefik 2 speaks Docker's API 1.24, which Docker 29 refuses unless the server allows it
+(`DOCKER_MIN_API_VERSION`): such a Traefik serves no labelled route, adopted or not.
+
 There is no command to undo an adoption that succeeded yet. The same steps do it, and cut the
 apps again. **Apps Cowshed publishes on that Traefik then lose their routes and go off the air,**
 as the routes folder is no longer read: `cowshed stop` them first.
